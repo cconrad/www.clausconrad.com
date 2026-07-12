@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { isPublished, stripToAllowlist } from "./frontmatter.ts"
+import { isPublished, parseFrontmatter, stripToAllowlist } from "./frontmatter.ts"
 import { classify, resolveSlug, resolveUrl } from "./slug.ts"
 import { resolvePublished } from "./resolve.ts"
 import { computeDates, normalizeDate } from "./dates.ts"
@@ -113,6 +113,17 @@ describe("frontmatter allowlist (§3.4)", () => {
     expect(Object.keys(out).sort()).toEqual(["published", "slug", "title"])
     expect(out).not.toHaveProperty("country")
     expect(out).not.toHaveProperty("links")
+  })
+
+  it("never emits Base publication control flags", () => {
+    const doc = resolved(
+      { stem: "base-note", data: { published: true, base: true } },
+      { slug: "base-note", kind: "note" },
+    )
+    const out = renderDoc(doc)
+    const { data } = parseFrontmatter(out)
+    expect(data).not.toHaveProperty("published")
+    expect(data).not.toHaveProperty("base")
   })
 })
 
