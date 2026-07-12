@@ -65,4 +65,9 @@ describe("responsive Base table wiring (§I, V11, V12, V13)", () => {
     expect(css).toContain("content: attr(data-label)")
     expect(css).toContain("filterable-base-table:defined .base-table__controls")
   })
+
+  it("V16 preserves hidden filtered rows in mobile card layout", () => {
+    const css = readFileSync(new URL("../src/styles/custom.css", import.meta.url), "utf8")
+    expect(css).toMatch(/\.base-table tr\[hidden\]\s*{\s*display:\s*none;/)
+  })
 })
