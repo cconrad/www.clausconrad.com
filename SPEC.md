@@ -46,6 +46,7 @@ V12: narrow view shows each row as labeled card; no content clipping or required
 V13: client search + column filters hide nonmatches, combine AND, update count/empty state, clear restores all; each table instance isolated.
 V14: emitted doc count remains published Markdown count; `base` + `published` control keys never emitted; Base cells create no dangling unpublished-note links.
 V15: tests cover gate, current IPTV Base result, filter/formula evaluation, unsupported syntax, missing Base, privacy/escaping, deterministic order, responsive markup, browser filter behavior.
+V16: ∀ filtered row with `hidden` → computed `display: none` @ wide + narrow layouts; responsive row display ! preserve `[hidden]`.
 
 # §T
 
@@ -56,7 +57,9 @@ T3|x|render active table view + integrate once into Markdown ingest|V3,V7,V8,V10
 T4|x|add reusable native client filtering + responsive table/card styles|V11,V12,V13,I.browser,I.responsive
 T5|x|add unit/integration/browser-DOM tests for Base contracts|V1,V2,V3,V4,V5,V6,V7,V8,V9,V10,V11,V12,V13,V14,V15
 T6|x|run ingest, tests, static build, validation; inspect IPTV HTML|V14,V15,I.cmd
+T7|x|preserve hidden rows in card CSS + add mobile regression test|V13,V16,I.browser,I.responsive
 
 # §B
 
 id|date|cause|fix
+B1|2026-07-12|mobile `.base-table tr { display: block }` overrode UA `[hidden]` display|V16
