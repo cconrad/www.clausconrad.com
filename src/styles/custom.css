@@ -53,6 +53,10 @@ button[data-close-modal] {
   margin-block: 1.5rem;
 }
 
+.base-table > filterable-base-table {
+  display: block;
+}
+
 .base-table__controls {
   display: none;
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
@@ -165,7 +169,7 @@ filterable-base-table:defined .base-table__controls {
   border-radius: 0.5rem;
 }
 
-@container (max-width: 42rem) {
+@container (max-width: 36rem) {
   .base-table__controls {
     grid-template-columns: 1fr;
   }

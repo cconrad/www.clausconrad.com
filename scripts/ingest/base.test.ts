@@ -95,8 +95,14 @@ describe("Base v1 parsing (§I, V2, V4)", () => {
     ["unknown root", `${currentBase}\nsummaries: {}`],
     ["non-empty sort", currentBase.replace("sort: []", "sort: [file.name]")],
     ["active view option", currentBase.replace("sort: []", "sort: []\n    limit: 10")],
-    ["property option", currentBase.replace("displayName: Player", "displayName: Player\n    icon: user")],
-    ["unsupported formula", currentBase.replace('if(note["Source support"].contains("M3U"), "X", "-")', "now()")],
+    [
+      "property option",
+      currentBase.replace("displayName: Player", "displayName: Player\n    icon: user"),
+    ],
+    [
+      "unsupported formula",
+      currentBase.replace('if(note["Source support"].contains("M3U"), "X", "-")', "now()"),
+    ],
   ])("rejects %s with the Base path", (_label, raw) => {
     expect(() => parseBase(raw, "/vault/bad.base")).toThrow(/Obsidian Base "\/vault\/bad\.base"/)
   })
@@ -140,7 +146,7 @@ describe("Base v1 evaluation (§I, V5, V6, V9)", () => {
     const base = parseBase(currentBase, "/vault/IPTV players.base")
     const z = source("Same", { in: ["[[IPTV players]]"], "Source support": "M3U and Xtream" })
     z.repoRelPath = "z/Same.md"
-    const a = source("Same", { in: ["[[IPTV players]]",], "Source support": "M3U" })
+    const a = source("Same", { in: ["[[IPTV players]]"], "Source support": "M3U" })
     a.repoRelPath = "a/Same.md"
     const rows = evaluateBase(base, [z, a])
     expect(rows.map((row) => row.source.repoRelPath)).toEqual(["a/Same.md", "z/Same.md"])
@@ -216,7 +222,7 @@ describe("Base HTML rendering (§I, V3, V7, V8, V10, V14)", () => {
     const rows = evaluateBase(base, [privatePlayer])
     const html = renderBaseTable(base, rows)
 
-    expect(html).toContain("<filterable-base-table")
+    expect(html).toContain('<div class="base-table"><filterable-base-table>')
     expect(html).toContain("<table>")
     expect(html).toContain('<th scope="col">Player</th>')
     expect(html).toContain('data-label="Device support"')
@@ -235,7 +241,11 @@ describe("Base HTML rendering (§I, V3, V7, V8, V10, V14)", () => {
       "Source support": [],
     })
     const rows = evaluateBase(base, [candidate])
-    const html = renderBaseTable(base, rows, new Map([[candidate.repoRelPath, "/notes/published-player"]]))
+    const html = renderBaseTable(
+      base,
+      rows,
+      new Map([[candidate.repoRelPath, "/notes/published-player"]]),
+    )
     expect(html).toContain('<a href="/notes/published-player">Published Player</a>')
   })
 
@@ -244,7 +254,11 @@ describe("Base HTML rendering (§I, V3, V7, V8, V10, V14)", () => {
     const { tmpdir } = await import("node:os")
     const { join } = await import("node:path")
     const dir = mkdtempSync(join(tmpdir(), "base-render-"))
-    const note = source("IPTV players", { published: true, base: true }, "Original body") as ResolvedDoc
+    const note = source(
+      "IPTV players",
+      { published: true, base: true },
+      "Original body",
+    ) as ResolvedDoc
     note.absPath = join(dir, "IPTV players.md")
     note.repoRelPath = "IPTV players.md"
     note.slug = "iptv-players"
@@ -256,7 +270,9 @@ describe("Base HTML rendering (§I, V3, V7, V8, V10, V14)", () => {
 
     const { appendBaseTable } = await import("./base.ts")
     const result = appendBaseTable(note, [candidate], [note])
-    expect(result.body.startsWith("Original body\n\n<filterable-base-table")).toBe(true)
+    expect(
+      result.body.startsWith('Original body\n\n<div class="base-table"><filterable-base-table>'),
+    ).toBe(true)
     expect(result.body.match(/<filterable-base-table/g)).toHaveLength(1)
   })
 })

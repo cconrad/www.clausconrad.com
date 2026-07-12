@@ -5,7 +5,11 @@ import type { ResolvedDoc, SourceDoc } from "./types.ts"
 
 export type BaseCellValue = string | number | boolean | null | BaseCellValue[]
 
-export type BaseFilter = string | { and: BaseFilter[] } | { or: BaseFilter[] } | { not: BaseFilter[] }
+export type BaseFilter =
+  | string
+  | { and: BaseFilter[] }
+  | { or: BaseFilter[] }
+  | { not: BaseFilter[] }
 
 export interface BaseTableView {
   type: "table"
@@ -70,10 +74,9 @@ function validateFilter(path: string, filter: unknown, label = "filter"): BaseFi
   if (!Array.isArray(children) || children.length === 0) {
     fail(path, `${label}.${op} must be a non-empty list`)
   }
-  return { [op]: children.map((child, i) => validateFilter(path, child, `${label}.${op}[${i}]`)) } as
-    | { and: BaseFilter[] }
-    | { or: BaseFilter[] }
-    | { not: BaseFilter[] }
+  return {
+    [op]: children.map((child, i) => validateFilter(path, child, `${label}.${op}[${i}]`)),
+  } as { and: BaseFilter[] } | { or: BaseFilter[] } | { not: BaseFilter[] }
 }
 
 interface FormulaParts {
@@ -127,7 +130,11 @@ function parseTableView(path: string, value: unknown): BaseTableView {
   if (value.name !== undefined && typeof value.name !== "string") {
     fail(path, "table view name must be a string")
   }
-  if (!Array.isArray(value.order) || !value.order.length || !value.order.every((x) => typeof x === "string")) {
+  if (
+    !Array.isArray(value.order) ||
+    !value.order.length ||
+    !value.order.every((x) => typeof x === "string")
+  ) {
     fail(path, "table view order must be a non-empty string list")
   }
   if (value.sort !== undefined && (!Array.isArray(value.sort) || value.sort.length !== 0)) {
@@ -138,7 +145,9 @@ function parseTableView(path: string, value: unknown): BaseTableView {
     name: value.name ?? "Table",
     order: value.order,
     sort: [],
-    ...(value.filters === undefined ? {} : { filters: validateFilter(path, value.filters, "view filter") }),
+    ...(value.filters === undefined
+      ? {}
+      : { filters: validateFilter(path, value.filters, "view filter") }),
   }
 }
 
@@ -208,7 +217,10 @@ export function evaluateFilter(filter: BaseFilter, candidate: SourceDoc): boolea
   if (typeof filter === "string") {
     const match = quotedText(hasLinkPattern, filter)
     if (!match) return false
-    const target = (match[1] ?? match[2]).replace(/\\/g, "/").replace(/\.md$/i, "").toLocaleLowerCase()
+    const target = (match[1] ?? match[2])
+      .replace(/\\/g, "/")
+      .replace(/\.md$/i, "")
+      .toLocaleLowerCase()
     return candidateLinks(candidate).has(target)
   }
   if ("and" in filter) return filter.and.every((child) => evaluateFilter(child, candidate))
@@ -245,7 +257,9 @@ export function evaluateBase(base: ParsedBase, candidates: SourceDoc[]): Evaluat
     .sort(
       (a, b) =>
         a.source.stem.localeCompare(b.source.stem, undefined, { sensitivity: "base" }) ||
-        a.source.repoRelPath.localeCompare(b.source.repoRelPath, undefined, { sensitivity: "base" }),
+        a.source.repoRelPath.localeCompare(b.source.repoRelPath, undefined, {
+          sensitivity: "base",
+        }),
     )
 }
 
@@ -273,7 +287,8 @@ function cellValue(base: ParsedBase, row: EvaluatedBaseRow, column: string): Bas
   if (column === "file.name") return row.source.stem
   if (column.startsWith("formula.")) {
     const name = column.slice("formula.".length)
-    if (!(name in base.formulas)) fail(base.path, `table order references unknown formula "${name}"`)
+    if (!(name in base.formulas))
+      fail(base.path, `table order references unknown formula "${name}"`)
     return normalizeCellValue(base, column, row.formulas[name])
   }
   const property = column.startsWith("note.") ? column.slice("note.".length) : column
@@ -338,7 +353,8 @@ export function renderBaseTable(
           const value = values[rowIndex][columnIndex]
           const tokens = cellTokens(value)
           let content = renderValue(value)
-          const publicUrl = column.key === "file.name" ? publishedUrls.get(row.source.repoRelPath) : undefined
+          const publicUrl =
+            column.key === "file.name" ? publishedUrls.get(row.source.repoRelPath) : undefined
           if (publicUrl) content = `<a href="${escapeHtml(publicUrl)}">${content}</a>`
           return `<td data-label="${escapeHtml(column.label)}" data-base-values="${escapeHtml(
             JSON.stringify(tokens),
@@ -351,7 +367,8 @@ export function renderBaseTable(
     .join("")
 
   return [
-    '<filterable-base-table class="base-table">',
+    '<div class="base-table">',
+    "<filterable-base-table>",
     '<form class="base-table__controls" data-base-controls aria-label="Table filters">',
     '<label class="base-table__search"><span>Search</span><input type="search" data-base-search autocomplete="off"></label>',
     filters,
@@ -367,6 +384,7 @@ export function renderBaseTable(
     "</div>",
     '<p class="base-table__no-results" data-base-empty hidden>No matching rows.</p>',
     "</filterable-base-table>",
+    "</div>",
   ].join("")
 }
 
@@ -378,7 +396,9 @@ export function appendBaseTable(
   const base = loadBaseForDoc(doc)
   if (!base) return doc
   const rows = evaluateBase(base, candidates)
-  const publishedUrls = new Map(publishedDocs.map((published) => [published.repoRelPath, published.url]))
+  const publishedUrls = new Map(
+    publishedDocs.map((published) => [published.repoRelPath, published.url]),
+  )
   const table = renderBaseTable(base, rows, publishedUrls)
   return { ...doc, body: `${doc.body.trimEnd()}\n\n${table}\n` }
 }

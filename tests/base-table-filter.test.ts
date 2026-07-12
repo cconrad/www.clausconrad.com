@@ -61,7 +61,7 @@ describe("responsive Base table wiring (§I, V11, V12, V13)", () => {
     expect(script).toContain('customElements.define("filterable-base-table"')
     expect(script).toContain("rowElements[index].hidden = !matches")
     expect(script).toContain("queueMicrotask(apply)")
-    expect(css).toContain("@container (max-width: 42rem)")
+    expect(css).toContain("@container (max-width: 36rem)")
     expect(css).toContain("content: attr(data-label)")
     expect(css).toContain("filterable-base-table:defined .base-table__controls")
   })
