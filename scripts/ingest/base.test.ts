@@ -29,11 +29,16 @@ filters:
 formulas:
   M3U: if(note["Source support"].contains("M3U"), "X", "-")
   XC: if(note["Source support"].contains("Xtream"), "X", "-")
+  MAG: if(note["Source support"].contains("Stalker"), "X", "-")
 properties:
   file.name:
     displayName: Player
   formula.M3U:
     displayName: M3U
+  formula.XC:
+    displayName: XC
+  formula.MAG:
+    displayName: MAG
 views:
   - type: table
     name: Table
@@ -42,6 +47,7 @@ views:
       - Device support
       - formula.M3U
       - formula.XC
+      - formula.MAG
       - Pricing
     sort: []
 `
@@ -76,6 +82,7 @@ describe("Base v1 parsing (§I, V2, V4)", () => {
       "Device support",
       "formula.M3U",
       "formula.XC",
+      "formula.MAG",
       "Pricing",
     ])
     expect(base.properties["file.name"].displayName).toBe("Player")
@@ -87,6 +94,8 @@ describe("Base v1 parsing (§I, V2, V4)", () => {
     ["no table", "views: [{type: cards}]"],
     ["unknown root", `${currentBase}\nsummaries: {}`],
     ["non-empty sort", currentBase.replace("sort: []", "sort: [file.name]")],
+    ["active view option", currentBase.replace("sort: []", "sort: []\n    limit: 10")],
+    ["property option", currentBase.replace("displayName: Player", "displayName: Player\n    icon: user")],
     ["unsupported formula", currentBase.replace('if(note["Source support"].contains("M3U"), "X", "-")', "now()")],
   ])("rejects %s with the Base path", (_label, raw) => {
     expect(() => parseBase(raw, "/vault/bad.base")).toThrow(/Obsidian Base "\/vault\/bad\.base"/)
@@ -112,8 +121,85 @@ describe("Base v1 evaluation (§I, V5, V6, V9)", () => {
       source("ignored", { in: ["[[Other]]"], "Source support": ["M3U"] }),
     ])
     expect(rows.map((row) => row.source.stem)).toEqual(["Alpha", "zeta"])
-    expect(rows[0].formulas).toEqual({ M3U: "-", XC: "X" })
-    expect(rows[1].formulas).toEqual({ M3U: "X", XC: "-" })
+    expect(rows[0].formulas).toEqual({ M3U: "-", XC: "X", MAG: "-" })
+    expect(rows[1].formulas).toEqual({ M3U: "X", XC: "-", MAG: "-" })
+  })
+
+  it("combines global and view filters with AND", () => {
+    const raw = currentBase.replace(
+      "    sort: []",
+      '    sort: []\n    filters:\n      and:\n        - file.hasLink("Approved")',
+    )
+    const base = parseBase(raw, "/vault/IPTV players.base")
+    const both = source("Both", { in: ["[[IPTV players]]", "[[Approved]]"] })
+    const globalOnly = source("Global", { in: ["[[IPTV players]]"] })
+    expect(evaluateBase(base, [globalOnly, both]).map((row) => row.source.stem)).toEqual(["Both"])
+  })
+
+  it("uses string contains and repo path as duplicate-name tie-breaker", () => {
+    const base = parseBase(currentBase, "/vault/IPTV players.base")
+    const z = source("Same", { in: ["[[IPTV players]]"], "Source support": "M3U and Xtream" })
+    z.repoRelPath = "z/Same.md"
+    const a = source("Same", { in: ["[[IPTV players]]",], "Source support": "M3U" })
+    a.repoRelPath = "a/Same.md"
+    const rows = evaluateBase(base, [z, a])
+    expect(rows.map((row) => row.source.repoRelPath)).toEqual(["a/Same.md", "z/Same.md"])
+    expect(rows[1].formulas.M3U).toBe("X")
+    expect(rows[1].formulas.XC).toBe("X")
+  })
+
+  it("evaluates the current IPTV table shape for all 28 player rows", () => {
+    const players = [
+      "Best Player",
+      "Client for IPTV",
+      "Ibo Player Pro",
+      "iMPlayer",
+      "IPTV Smarter Player",
+      "IPTV Smarters Pro",
+      "IPTVnator",
+      "M3U IPTV",
+      "Megacubo",
+      "MYTVOnline",
+      "MYTVOnline+",
+      "OTT Navigator IPTV",
+      "RoomIPTV",
+      "SFVIP-Player",
+      "Shamel 4K",
+      "Shamel.tv",
+      "SimpleTV 2022",
+      "Smarters Pro",
+      "Sparkle TV",
+      "Televizo",
+      "TiviMate",
+      "TvMate IPTV Player",
+      "VLC",
+      "Warm IPTV Pro",
+      "XCIPTV PLAYER",
+      "XTREME IPTV PLAYER by My-1",
+      "yuki-iptv",
+      "Zoom Player IPTV",
+    ]
+    const base = parseBase(currentBase, "/vault/IPTV players.base")
+    const rows = evaluateBase(
+      base,
+      players.map((name) =>
+        source(name, {
+          in: ["[[IPTV players]]"],
+          "Device support": ["Example OS"],
+          "Source support": ["M3U"],
+          Pricing: ["Free"],
+        }),
+      ),
+    )
+    expect(rows).toHaveLength(28)
+    expect(base.view.order).toEqual([
+      "file.name",
+      "Device support",
+      "formula.M3U",
+      "formula.XC",
+      "formula.MAG",
+      "Pricing",
+    ])
   })
 })
 
