@@ -12,6 +12,7 @@ import { buildGraph } from "./graph.ts"
 import { buildNotesSidebar } from "./sidebarTree.ts"
 import { loadGitDates } from "./gitDates.ts"
 import { emitLlmsTxt, emitMarkdownSiblings } from "./markdownSiblings.ts"
+import { appendBaseTable } from "./base.ts"
 
 /** Copy only the referenced assets into the single output tree at /assets/notes (§6.3). */
 function copyAssets(assetsDir: string, publicAssetsDir: string, resolver: AssetResolver): number {
@@ -97,7 +98,8 @@ function main(): void {
   const assetsDir = join(config.obsidianDir, "assets")
   const assets = buildAssetResolver(assetsDir)
   const tctx: TransformContext = { index, assets, warnings: [] }
-  const transformed = docs.map((d) => ({ ...d, body: transformDoc(d, tctx) }))
+  const markdownTransformed = docs.map((d) => ({ ...d, body: transformDoc(d, tctx) }))
+  const transformed = markdownTransformed.map((d) => appendBaseTable(d, sources, docs))
   for (const w of tctx.warnings) console.warn(`[ingest] WARN ${w}`)
 
   const copied = copyAssets(assetsDir, config.publicAssetsDir, assets)

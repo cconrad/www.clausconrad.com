@@ -52,7 +52,7 @@ V15: tests cover gate, current IPTV Base result, filter/formula evaluation, unsu
 id|status|task|cites
 T1|x|add `published: true` + `base: true` to `IPTV players.md`|V1,I.frontmatter,I.source
 T2|x|add Base discovery, schema validation, safe v1 filter/formula evaluator|V1,V2,V4,V5,V6,V9,I.base-path,I.base-yaml,I.filter-v1,I.formula-v1,I.candidate
-T3|.|render active table view + integrate once into Markdown ingest|V3,V7,V8,V10,V14,I.property-v1,I.view-v1,I.output
+T3|x|render active table view + integrate once into Markdown ingest|V3,V7,V8,V10,V14,I.property-v1,I.view-v1,I.output
 T4|.|add reusable native client filtering + responsive table/card styles|V11,V12,V13,I.browser,I.responsive
 T5|.|add unit/integration/browser-DOM tests for Base contracts|V1,V2,V3,V4,V5,V6,V7,V8,V9,V10,V11,V12,V13,V14,V15
 T6|.|run ingest, tests, static build, validation; inspect IPTV HTML|V14,V15,I.cmd

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import yaml from "js-yaml"
-import type { SourceDoc } from "./types.ts"
+import type { ResolvedDoc, SourceDoc } from "./types.ts"
 
 export type BaseCellValue = string | number | boolean | null | BaseCellValue[]
 
@@ -247,4 +247,138 @@ export function evaluateBase(base: ParsedBase, candidates: SourceDoc[]): Evaluat
         a.source.stem.localeCompare(b.source.stem, undefined, { sensitivity: "base" }) ||
         a.source.repoRelPath.localeCompare(b.source.repoRelPath, undefined, { sensitivity: "base" }),
     )
+}
+
+function escapeHtml(value: unknown): string {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;")
+}
+
+function normalizeCellValue(base: ParsedBase, column: string, value: unknown): BaseCellValue {
+  if (value === undefined || value === null) return null
+  if (["string", "number", "boolean"].includes(typeof value)) {
+    return value as string | number | boolean
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => normalizeCellValue(base, column, item))
+  }
+  fail(base.path, `column "${column}" produced unsupported object value`)
+}
+
+function cellValue(base: ParsedBase, row: EvaluatedBaseRow, column: string): BaseCellValue {
+  if (column === "file.name") return row.source.stem
+  if (column.startsWith("formula.")) {
+    const name = column.slice("formula.".length)
+    if (!(name in base.formulas)) fail(base.path, `table order references unknown formula "${name}"`)
+    return normalizeCellValue(base, column, row.formulas[name])
+  }
+  const property = column.startsWith("note.") ? column.slice("note.".length) : column
+  return normalizeCellValue(base, column, row.source.data[property])
+}
+
+function cellTokens(value: BaseCellValue): string[] {
+  if (value === null) return []
+  if (Array.isArray(value)) return value.flatMap(cellTokens)
+  return [String(value)]
+}
+
+function renderValue(value: BaseCellValue): string {
+  const tokens = cellTokens(value)
+  if (!tokens.length) return '<span class="base-table__empty-value">—</span>'
+  if (Array.isArray(value)) {
+    return `<span class="base-table__chips">${tokens
+      .map((token) => `<span class="base-table__chip">${escapeHtml(token)}</span>`)
+      .join("")}</span>`
+  }
+  return escapeHtml(tokens[0])
+}
+
+function columnLabel(base: ParsedBase, column: string): string {
+  return (
+    base.properties[column]?.displayName ??
+    (column === "file.name" ? "File" : column.replace(/^formula\./, "").replace(/^note\./, ""))
+  )
+}
+
+function renderFilter(label: string, column: number, values: string[]): string {
+  const options = [...new Set(values)]
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }))
+    .map((value) => `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`)
+    .join("")
+  return `<label class="base-table__filter"><span>${escapeHtml(label)}</span><select data-base-filter data-column="${column}"><option value="">All</option>${options}</select></label>`
+}
+
+export function renderBaseTable(
+  base: ParsedBase,
+  rows: EvaluatedBaseRow[],
+  publishedUrls: ReadonlyMap<string, string> = new Map(),
+): string {
+  const columns = base.view.order.map((key) => ({ key, label: columnLabel(base, key) }))
+  const values = rows.map((row) => columns.map((column) => cellValue(base, row, column.key)))
+  const filters = columns
+    .map((column, index) => ({ column, index }))
+    .filter(({ column }) => column.key !== "file.name")
+    .map(({ column, index }) =>
+      renderFilter(
+        column.label,
+        index,
+        values.flatMap((row) => cellTokens(row[index])),
+      ),
+    )
+    .join("")
+
+  const body = rows
+    .map((row, rowIndex) => {
+      const cells = columns
+        .map((column, columnIndex) => {
+          const value = values[rowIndex][columnIndex]
+          const tokens = cellTokens(value)
+          let content = renderValue(value)
+          const publicUrl = column.key === "file.name" ? publishedUrls.get(row.source.repoRelPath) : undefined
+          if (publicUrl) content = `<a href="${escapeHtml(publicUrl)}">${content}</a>`
+          return `<td data-label="${escapeHtml(column.label)}" data-base-values="${escapeHtml(
+            JSON.stringify(tokens),
+          )}">${content}</td>`
+        })
+        .join("")
+      const search = values[rowIndex].flatMap(cellTokens).join(" ").toLocaleLowerCase()
+      return `<tr data-base-row data-search="${escapeHtml(search)}">${cells}</tr>`
+    })
+    .join("")
+
+  return [
+    '<filterable-base-table class="base-table">',
+    '<form class="base-table__controls" data-base-controls aria-label="Table filters">',
+    '<label class="base-table__search"><span>Search</span><input type="search" data-base-search autocomplete="off"></label>',
+    filters,
+    '<button type="reset" data-base-clear>Clear filters</button>',
+    "</form>",
+    `<p class="base-table__status" data-base-status aria-live="polite">${rows.length} of ${rows.length} rows</p>`,
+    '<div class="base-table__scroll">',
+    "<table>",
+    `<caption>${escapeHtml(base.view.name)}</caption>`,
+    `<thead><tr>${columns.map((column) => `<th scope="col">${escapeHtml(column.label)}</th>`).join("")}</tr></thead>`,
+    `<tbody>${body}</tbody>`,
+    "</table>",
+    "</div>",
+    '<p class="base-table__no-results" data-base-empty hidden>No matching rows.</p>',
+    "</filterable-base-table>",
+  ].join("")
+}
+
+export function appendBaseTable(
+  doc: ResolvedDoc,
+  candidates: SourceDoc[],
+  publishedDocs: ResolvedDoc[],
+): ResolvedDoc {
+  const base = loadBaseForDoc(doc)
+  if (!base) return doc
+  const rows = evaluateBase(base, candidates)
+  const publishedUrls = new Map(publishedDocs.map((published) => [published.repoRelPath, published.url]))
+  const table = renderBaseTable(base, rows, publishedUrls)
+  return { ...doc, body: `${doc.body.trimEnd()}\n\n${table}\n` }
 }

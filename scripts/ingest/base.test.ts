@@ -6,8 +6,9 @@ import {
   hasPublishedBase,
   loadBaseForDoc,
   parseBase,
+  renderBaseTable,
 } from "./base.ts"
-import type { SourceDoc } from "./types.ts"
+import type { ResolvedDoc, SourceDoc } from "./types.ts"
 
 function source(stem: string, data: Record<string, unknown> = {}, body = ""): SourceDoc {
   return {
@@ -113,5 +114,63 @@ describe("Base v1 evaluation (§I, V5, V6, V9)", () => {
     expect(rows.map((row) => row.source.stem)).toEqual(["Alpha", "zeta"])
     expect(rows[0].formulas).toEqual({ M3U: "-", XC: "X" })
     expect(rows[1].formulas).toEqual({ M3U: "X", XC: "-" })
+  })
+})
+
+describe("Base HTML rendering (§I, V3, V7, V8, V10, V14)", () => {
+  it("renders ordered escaped columns, filters, semantic headers, and no private fields", () => {
+    const base = parseBase(currentBase, "/vault/IPTV players.base")
+    const privatePlayer = source("Private <Player>", {
+      in: ["[[IPTV players]]"],
+      "Device support": ["Android", '<script>alert("x")</script>'],
+      "Source support": ["M3U"],
+      Pricing: ["Free"],
+      secret: "do not publish",
+    })
+    const rows = evaluateBase(base, [privatePlayer])
+    const html = renderBaseTable(base, rows)
+
+    expect(html).toContain("<filterable-base-table")
+    expect(html).toContain("<table>")
+    expect(html).toContain('<th scope="col">Player</th>')
+    expect(html).toContain('data-label="Device support"')
+    expect(html).toContain("Private &lt;Player&gt;")
+    expect(html).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;")
+    expect(html).not.toContain("secret")
+    expect(html).not.toContain("do not publish")
+    expect(html).not.toContain("<script>alert")
+    expect(html).not.toContain('<a href="/notes/private-player"')
+  })
+
+  it("links file.name only when the candidate has a published URL", () => {
+    const base = parseBase(currentBase, "/vault/IPTV players.base")
+    const candidate = source("Published Player", {
+      in: ["[[IPTV players]]"],
+      "Source support": [],
+    })
+    const rows = evaluateBase(base, [candidate])
+    const html = renderBaseTable(base, rows, new Map([[candidate.repoRelPath, "/notes/published-player"]]))
+    expect(html).toContain('<a href="/notes/published-player">Published Player</a>')
+  })
+
+  it("appends exactly one table after the original body", async () => {
+    const { mkdtempSync, writeFileSync } = await import("node:fs")
+    const { tmpdir } = await import("node:os")
+    const { join } = await import("node:path")
+    const dir = mkdtempSync(join(tmpdir(), "base-render-"))
+    const note = source("IPTV players", { published: true, base: true }, "Original body") as ResolvedDoc
+    note.absPath = join(dir, "IPTV players.md")
+    note.repoRelPath = "IPTV players.md"
+    note.slug = "iptv-players"
+    note.url = "/notes/iptv-players"
+    note.kind = "note"
+    note.hadSlug = false
+    writeFileSync(join(dir, "IPTV players.base"), currentBase)
+    const candidate = source("Player", { in: ["[[IPTV players]]"], "Source support": [] })
+
+    const { appendBaseTable } = await import("./base.ts")
+    const result = appendBaseTable(note, [candidate], [note])
+    expect(result.body.startsWith("Original body\n\n<filterable-base-table")).toBe(true)
+    expect(result.body.match(/<filterable-base-table/g)).toHaveLength(1)
   })
 })
