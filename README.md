@@ -28,8 +28,8 @@ OBSIDIAN_DIR=/path/to/obsidian-personal npm run build && npm run preview
 ```
 
 **Cloudflare-accurate preview** — `astro preview` serves the static pages but
-does _not_ apply `public/_redirects` or `functions/`. To exercise the legacy
-redirects and the WordPress `?p=NNN` Pages Function, use Cloudflare's emulator:
+does _not_ apply `public/_redirects`. To exercise the legacy redirects, use
+Cloudflare's emulator:
 
 ```sh
 npm run build

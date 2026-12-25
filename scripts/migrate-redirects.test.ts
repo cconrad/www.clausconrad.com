@@ -24,24 +24,27 @@ describe("transformRedirects (§11)", () => {
     "# comment",
     "",
     "http://cconrad.netlify.app/* https://www.clausconrad.com/:splat 301!",
+    "/index.html / 301!",
     "/10-kompisar.html /10-kompisar/ 301",
     "/blog/foo.html /blog/foo/ 301",
     "/ p=148 /blog/foo/ 301",
     "/page5/index.html /page5/ 301!",
   ].join("\n")
 
-  const { paths, wordpress } = transformRedirects(old)
+  const { paths } = transformRedirects(old)
   const flat = paths.map((p) => `${p.from} ${p.to} ${p.status}`)
 
   it("normalizes .html→clean path rules", () => {
     expect(flat).toContain("/10-kompisar.html /10-kompisar 301")
     expect(flat).toContain("/blog/foo.html /blog/foo 301")
   })
-  it("keeps apex/netlify splat rule with forced flag", () => {
-    expect(flat).toContain("http://cconrad.netlify.app/* https://www.clausconrad.com/:splat 301!")
+  it("strips Netlify's forced flag from the status", () => {
+    expect(flat).toContain("/index.html / 301")
   })
-  it("routes WordPress ?p=NNN into the wordpress map, not paths", () => {
-    expect(wordpress["148"]).toBe("/blog/foo")
+  it("drops rules matching another domain", () => {
+    expect(flat.some((l) => l.includes("netlify.app"))).toBe(false)
+  })
+  it("drops WordPress ?p=NNN query rules", () => {
     expect(flat.some((l) => l.includes("p=148"))).toBe(false)
   })
   it("drops old /pageN/index.html rules (regenerated at build)", () => {

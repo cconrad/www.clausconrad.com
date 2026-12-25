@@ -4,10 +4,12 @@
  * build (the old file is a local reference, not available in CI).
  *
  * It splits the legacy rules:
- *   - path rules (`.html`→clean, apex/netlify splats) → `paths`, with targets
+ *   - path rules (`.html`→clean) → `paths`, with targets
  *     normalized to the no-slash canonical form (D1);
- *   - `/?p=NNN` WordPress query rules → `wordpress` (Cloudflare Pages `_redirects`
- *     can't match query strings; ingest renders these into a Pages Function);
+ *   - `/?p=NNN` WordPress query rules are dropped (Cloudflare Pages `_redirects`
+ *     can't match query strings, and the old links are no longer in use);
+ *   - rules matching another domain are dropped (Cloudflare Pages only supports
+ *     relative sources);
  *   - `/pageN/index.html` rules are dropped (ingest regenerates `/pageN` from the
  *     real page count).
  *
@@ -41,35 +43,37 @@ export interface PathRule {
 
 export interface LegacyRedirects {
   paths: PathRule[]
-  wordpress: Record<string, string>
 }
 
 /** Parse + transform an old Netlify `_redirects` file into the frozen legacy set. */
 export function transformRedirects(oldText: string): LegacyRedirects {
   const paths: PathRule[] = []
-  const wordpress: Record<string, string> = {}
 
   for (const raw of oldText.split("\n")) {
     const line = raw.trim()
     if (!line || line.startsWith("#")) continue
     const tok = line.split(/\s+/)
 
-    // WordPress query rule: `/ p=NNN /target [status]`
-    if (tok[0] === "/" && /^p=\d+$/.test(tok[1] ?? "") && tok[2]) {
-      wordpress[tok[1].slice(2)] = normalizeTarget(tok[2])
-      continue
-    }
+    // WordPress query rule: `/ p=NNN /target [status]` — unsupported on Pages.
+    if (tok[0] === "/" && /^p=\d+$/.test(tok[1] ?? "")) continue
+
+    // Domain-level rule (e.g. the old netlify.app host) — unsupported on Pages.
+    if (/^https?:\/\//i.test(tok[0])) continue
 
     // Old paginated rules are regenerated from the real page count at build time.
     if (/^\/page\d+\/index\.html$/.test(tok[0])) continue
 
-    // Standard `from to [status]`.
+    // Standard `from to [status]`; Cloudflare rejects Netlify's forced `301!` form.
     if (tok.length >= 2) {
-      paths.push({ from: tok[0], to: normalizeTarget(tok[1]), status: tok[2] ?? "301" })
+      paths.push({
+        from: tok[0],
+        to: normalizeTarget(tok[1]),
+        status: (tok[2] ?? "301").replace("!", ""),
+      })
     }
   }
 
-  return { paths, wordpress }
+  return { paths }
 }
 
 function run(oldPath: string): void {
@@ -80,9 +84,7 @@ function run(oldPath: string): void {
   mkdirSync(dirname(out), { recursive: true })
   writeFileSync(out, JSON.stringify(legacy, null, 2) + "\n", "utf8")
 
-  console.log(
-    `[redirects] ${legacy.paths.length} path rules + ${Object.keys(legacy.wordpress).length} WordPress ?p= rules → ${out}`,
-  )
+  console.log(`[redirects] ${legacy.paths.length} path rules → ${out}`)
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

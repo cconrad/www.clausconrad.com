@@ -1,6 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { loadConfig, repoRoot } from "./config.ts"
+import { loadConfig } from "./config.ts"
 import { discover } from "./discover.ts"
 import { resolvePublished } from "./resolve.ts"
 import { emit } from "./emit.ts"
@@ -140,7 +140,6 @@ function main(): void {
   // Keep in sync with PAGE_SIZE in src/lib/content.ts (§3).
   const blogPageCount = Math.max(1, Math.ceil(streamCount / 25))
   const redir = emitRedirects({
-    repoRoot,
     publicDir: config.publicDir,
     legacyPath: config.legacyRedirectsPath,
     overridesPath: config.redirectOverridesPath,
@@ -155,10 +154,7 @@ function main(): void {
     )
     for (const u of redir.unresolved) console.warn(`[ingest]   ${u}`)
   }
-  console.log(
-    `[ingest] redirects → ${redir.redirectsFile} (+${redir.pageCount} pageN), ` +
-      `WordPress fn ${redir.wordpressCount} rules → ${redir.functionFile}`,
-  )
+  console.log(`[ingest] redirects → ${redir.redirectsFile} (+${redir.pageCount} pageN)`)
 
   const ratio = notesSources.length
     ? ((publishedNotes / notesSources.length) * 100).toFixed(1)
