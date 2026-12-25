@@ -62,6 +62,5 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          # Deploys dist/ as static assets and bundles ./functions (WordPress
-          # ?p=NNN redirects, §11).
+          # Deploys dist/ as static assets only (no Pages Functions).
           command: pages deploy dist --branch=main
