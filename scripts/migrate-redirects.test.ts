@@ -24,6 +24,7 @@ describe("transformRedirects (§11)", () => {
     "# comment",
     "",
     "http://cconrad.netlify.app/* https://www.clausconrad.com/:splat 301!",
+    "/index.html / 301!",
     "/10-kompisar.html /10-kompisar/ 301",
     "/blog/foo.html /blog/foo/ 301",
     "/ p=148 /blog/foo/ 301",
@@ -37,8 +38,11 @@ describe("transformRedirects (§11)", () => {
     expect(flat).toContain("/10-kompisar.html /10-kompisar 301")
     expect(flat).toContain("/blog/foo.html /blog/foo 301")
   })
-  it("keeps apex/netlify splat rule, stripping the forced flag", () => {
-    expect(flat).toContain("http://cconrad.netlify.app/* https://www.clausconrad.com/:splat 301")
+  it("strips Netlify's forced flag from the status", () => {
+    expect(flat).toContain("/index.html / 301")
+  })
+  it("drops rules matching another domain", () => {
+    expect(flat.some((l) => l.includes("netlify.app"))).toBe(false)
   })
   it("drops WordPress ?p=NNN query rules", () => {
     expect(flat.some((l) => l.includes("p=148"))).toBe(false)

@@ -1,16 +1,6 @@
 {
   "paths": [
     {
-      "from": "http://cconrad.netlify.app/*",
-      "to": "https://www.clausconrad.com/:splat",
-      "status": "301"
-    },
-    {
-      "from": "https://cconrad.netlify.app/*",
-      "to": "https://www.clausconrad.com/:splat",
-      "status": "301"
-    },
-    {
       "from": "/10-kompisar.html",
       "to": "/10-kompisar",
       "status": "301"

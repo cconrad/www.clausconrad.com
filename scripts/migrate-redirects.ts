@@ -4,10 +4,12 @@
  * build (the old file is a local reference, not available in CI).
  *
  * It splits the legacy rules:
- *   - path rules (`.html`→clean, apex/netlify splats) → `paths`, with targets
+ *   - path rules (`.html`→clean) → `paths`, with targets
  *     normalized to the no-slash canonical form (D1);
  *   - `/?p=NNN` WordPress query rules are dropped (Cloudflare Pages `_redirects`
  *     can't match query strings, and the old links are no longer in use);
+ *   - rules matching another domain are dropped (Cloudflare Pages only supports
+ *     relative sources);
  *   - `/pageN/index.html` rules are dropped (ingest regenerates `/pageN` from the
  *     real page count).
  *
@@ -54,6 +56,9 @@ export function transformRedirects(oldText: string): LegacyRedirects {
 
     // WordPress query rule: `/ p=NNN /target [status]` — unsupported on Pages.
     if (tok[0] === "/" && /^p=\d+$/.test(tok[1] ?? "")) continue
+
+    // Domain-level rule (e.g. the old netlify.app host) — unsupported on Pages.
+    if (/^https?:\/\//i.test(tok[0])) continue
 
     // Old paginated rules are regenerated from the real page count at build time.
     if (/^\/page\d+\/index\.html$/.test(tok[0])) continue

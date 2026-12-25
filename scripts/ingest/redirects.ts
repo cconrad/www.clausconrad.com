@@ -103,8 +103,7 @@ export function emitRedirects(opts: {
     ...staticLines,
     "# Paginated blog index (generated from page count):",
     ...pageLines,
-    "# Host/apex splats (dynamic) last:",
-    ...splatLines,
+    ...(splatLines.length ? ["# Splats (dynamic) last:", ...splatLines] : []),
   ]
 
   const redirectsFile = join(publicDir, "_redirects")
